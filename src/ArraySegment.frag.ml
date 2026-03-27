@@ -133,6 +133,231 @@ let rec find f a i j =
 #undef  SET
 #define SET   A.unsafe_set
 
+(* -------------------------------------------------------------------------- *)
+
+(* At the leaves, we depart from OCaml's [Stdlib.Array]. Instead of using
+   insertion sort, we use a merge sort whose control flow structure has been
+   statically computed. The following functions have been extracted out of
+   Rocq. *)
+
+(* [sort2 cmp a i b k] reads a segment of length 2 in array [a] at index [i],
+   sorts it, and writes the sorted data into a segment of length 2 in array
+   [b] at index [k]. The arrays [a] and [b] may be the same array. There is
+   no requirement of disjointness of the segments. *)
+
+let[@inline] sort2 cmp a i b k =
+  let x0 = GET a i in
+  let x1 = GET a (i + 1) in
+  if cmp x0 x1 <= 0 then
+    let () = SET b k x0 in
+    let () = SET b (k + 1) x1 in
+    ()
+  else
+    let () = SET b k x1 in
+    let () = SET b (k + 1) x0 in
+    ()
+
+let sort3 cmp a i b k =
+  let x0 = GET a i in
+  let x1 = GET a (i + 1) in
+  let x2 = GET a (i + 2) in
+  if cmp x0 x1 <= 0 then
+   if cmp x0 x2 <= 0 then
+    if cmp x1 x2 <= 0 then
+      let () = SET b k x0 in
+      let () = SET b (k + 1) x1 in
+      let () = SET b (k + 2) x2 in
+      ()
+    else
+      let () = SET b k x0 in
+      let () = SET b (k + 1) x2 in
+      let () = SET b (k + 2) x1 in
+      ()
+   else
+     let () = SET b k x2 in
+     let () = SET b (k + 1) x0 in
+     let () = SET b (k + 2) x1 in
+     ()
+  else if cmp x1 x2 <= 0 then
+    if cmp x0 x2 <= 0 then
+      let () = SET b k x1 in
+      let () = SET b (k + 1) x0 in
+      let () = SET b (k + 2) x2 in
+      ()
+    else
+      let () = SET b k x1 in
+      let () = SET b (k + 1) x2 in
+      let () = SET b (k + 2) x0 in
+      ()
+  else
+    let () = SET b k x2 in
+    let () = SET b (k + 1) x1 in
+    let () = SET b (k + 2) x0 in
+    ()
+
+let sort4 cmp a i b k =
+  let x0 = GET a i in
+  let x1 = GET a (i + 1) in
+  let x2 = GET a (i + 2) in
+  let x3 = GET a (i + 3) in
+  if cmp x0 x1 <= 0 then
+    if cmp x2 x3 <= 0 then
+      if cmp x0 x2 <= 0 then
+        if cmp x1 x2 <= 0 then
+          let () = SET b k x0 in
+          let () = SET b (k + 1) x1 in
+          let () = SET b (k + 2) x2 in
+          let () = SET b (k + 3) x3 in
+          ()
+        else if cmp x1 x3 <= 0 then
+          let () = SET b k x0 in
+          let () = SET b (k + 1) x2 in
+          let () = SET b (k + 2) x1 in
+          let () = SET b (k + 3) x3 in
+          ()
+        else
+          let () = SET b k x0 in
+          let () = SET b (k + 1) x2 in
+          let () = SET b (k + 2) x3 in
+          let () = SET b (k + 3) x1 in
+          ()
+      else if cmp x0 x3 <= 0 then
+        if cmp x1 x3 <= 0 then
+          let () = SET b k x2 in
+          let () = SET b (k + 1) x0 in
+          let () = SET b (k + 2) x1 in
+          let () = SET b (k + 3) x3 in
+          ()
+        else
+          let () = SET b k x2 in
+          let () = SET b (k + 1) x0 in
+          let () = SET b (k + 2) x3 in
+          let () = SET b (k + 3) x1 in
+          ()
+      else
+        let () = SET b k x2 in
+        let () = SET b (k + 1) x3 in
+        let () = SET b (k + 2) x0 in
+        let () = SET b (k + 3) x1 in
+        ()
+    else if cmp x0 x3 <= 0 then
+      if cmp x1 x3 <= 0 then
+        let () = SET b k x0 in
+        let () = SET b (k + 1) x1 in
+        let () = SET b (k + 2) x3 in
+        let () = SET b (k + 3) x2 in
+        ()
+      else if cmp x1 x2 <= 0 then
+        let () = SET b k x0 in
+        let () = SET b (k + 1) x3 in
+        let () = SET b (k + 2) x1 in
+        let () = SET b (k + 3) x2 in
+        ()
+      else
+        let () = SET b k x0 in
+        let () = SET b (k + 1) x3 in
+        let () = SET b (k + 2) x2 in
+        let () = SET b (k + 3) x1 in
+        ()
+    else if cmp x0 x2 <= 0 then
+      if cmp x1 x2 <= 0 then
+        let () = SET b k x3 in
+        let () = SET b (k + 1) x0 in
+        let () = SET b (k + 2) x1 in
+        let () = SET b (k + 3) x2 in
+        ()
+      else
+        let () = SET b k x3 in
+        let () = SET b (k + 1) x0 in
+        let () = SET b (k + 2) x2 in
+        let () = SET b (k + 3) x1 in
+        ()
+    else
+      let () = SET b k x3 in
+      let () = SET b (k + 1) x2 in
+      let () = SET b (k + 2) x0 in
+      let () = SET b (k + 3) x1 in
+      ()
+  else if cmp x2 x3 <= 0 then
+    if cmp x1 x2 <= 0 then
+      if cmp x0 x2 <= 0 then
+        let () = SET b k x1 in
+        let () = SET b (k + 1) x0 in
+        let () = SET b (k + 2) x2 in
+        let () = SET b (k + 3) x3 in
+        ()
+      else if cmp x0 x3 <= 0 then
+        let () = SET b k x1 in
+        let () = SET b (k + 1) x2 in
+        let () = SET b (k + 2) x0 in
+        let () = SET b (k + 3) x3 in
+        ()
+      else
+        let () = SET b k x1 in
+        let () = SET b (k + 1) x2 in
+        let () = SET b (k + 2) x3 in
+        let () = SET b (k + 3) x0 in
+        ()
+    else if cmp x1 x3 <= 0 then
+      if cmp x0 x3 <= 0 then
+        let () = SET b k x2 in
+        let () = SET b (k + 1) x1 in
+        let () = SET b (k + 2) x0 in
+        let () = SET b (k + 3) x3 in
+        ()
+      else
+        let () = SET b k x2 in
+        let () = SET b (k + 1) x1 in
+        let () = SET b (k + 2) x3 in
+        let () = SET b (k + 3) x0 in
+        ()
+    else
+      let () = SET b k x2 in
+      let () = SET b (k + 1) x3 in
+      let () = SET b (k + 2) x1 in
+      let () = SET b (k + 3) x0 in
+      ()
+  else if cmp x1 x3 <= 0 then
+    if cmp x0 x3 <= 0 then
+      let () = SET b k x1 in
+      let () = SET b (k + 1) x0 in
+      let () = SET b (k + 2) x3 in
+      let () = SET b (k + 3) x2 in
+      ()
+    else if cmp x0 x2 <= 0 then
+      let () = SET b k x1 in
+      let () = SET b (k + 1) x3 in
+      let () = SET b (k + 2) x0 in
+      let () = SET b (k + 3) x2 in
+      ()
+    else
+      let () = SET b k x1 in
+      let () = SET b (k + 1) x3 in
+      let () = SET b (k + 2) x2 in
+      let () = SET b (k + 3) x0 in
+      ()
+  else if cmp x1 x2 <= 0 then
+    if cmp x0 x2 <= 0 then
+      let () = SET b k x3 in
+      let () = SET b (k + 1) x1 in
+      let () = SET b (k + 2) x0 in
+      let () = SET b (k + 3) x2 in
+      ()
+    else
+      let () = SET b k x3 in
+      let () = SET b (k + 1) x1 in
+      let () = SET b (k + 2) x2 in
+      let () = SET b (k + 3) x0 in
+      ()
+  else
+    let () = SET b k x3 in
+    let () = SET b (k + 1) x2 in
+    let () = SET b (k + 2) x1 in
+    let () = SET b (k + 3) x0 in
+    ()
+
+(* -------------------------------------------------------------------------- *)
+
 (* [disjoint a1 ofs1 len1 a2 ofs2 len2] tests whether the array segments
    described by [a1], [ofs1], [len1] and [a2], [ofs2], [len2] are disjoint.
    It is used only in assertions. *)
@@ -251,7 +476,9 @@ let[@inline] magic_optimistic_merge
    segment described by [dst], [dstofs], [len]. The source and destination
    segments must either coincide or be disjoint. This is an insertion sort. *)
 
-let isortto cmp src srcofs dst dstofs len =
+(* This function is currently unused. *)
+
+let _isortto cmp src srcofs dst dstofs len =
   assert (
     src == dst && srcofs = dstofs ||
     disjoint src srcofs len dst dstofs len
@@ -266,22 +493,36 @@ let isortto cmp src srcofs dst dstofs len =
     SET dst (!j + 1) e
   done
 
-(* The cutoff determines where we switch from merge sort to insertion sort.
-   OCaml uses 5. I find 8 to be slightly better, but the difference is very
-   small: about 2%. The best setting is likely machine-dependent. *)
-
-let cutoff = 8
-
 (* [sortto cmp src srcofs dst dstofs len] sorts the array segment described
    by [src], [srcofs], [len]. The resulting data is written into the array
    segment described by [dst], [dstofs], [len]. The destination segment must
    be disjoint from the source segment. This is a merge sort, with an
    insertion sort at the leaves. It is a stable sort. *)
 
+(* Above length 4, we use a standard merge sort. At lengths 2, 3, and 4, we
+   use [sort2], [sort3], and [sort4]. They are merge sorts whose control flow
+   structure has been statically computed, so they perform no function calls. *)
+
+(* The value 4 is chosen because a higher value would be unreasonable. [sort4]
+   is a tree of conditionals with 4! leaves, that is, 24 leaves. [sort5] would
+   be a tree with 5! leaves, that is, 120 leaves. *)
+
+(* Our benchmark suggests that, compared to our earlier implementation (which
+   would switch to insertion sort for lengths up to 8), this implementation
+   is somewhat faster on small arrays (e.g., between 7% and 15% at size 1000)
+   and has comparable speed on larger arrays (e.g., at size 50000, the speed
+   improvement is very small). *)
+
 let rec sortto cmp src srcofs dst dstofs len =
   assert (disjoint src srcofs len dst dstofs len);
-  if len <= cutoff then
-    isortto cmp src srcofs dst dstofs len
+  assert (2 <= len);
+  if len <= 4 then
+    if len = 4 then
+      sort4 cmp src srcofs dst dstofs
+    else if len = 3 then
+      sort3 cmp src srcofs dst dstofs
+    else
+      sort2 cmp src srcofs dst dstofs
   else begin
     let len1 = len / 2 in
     let len2 = len - len1 in
@@ -308,8 +549,15 @@ let rec sortto cmp src srcofs dst dstofs len =
 
 let unsafe_stable_sort cmp a ofs len =
   let base = ofs in
-  if len <= cutoff then
-    isortto cmp a base a base len
+  if len <= 4 then
+    if len = 4 then
+      sort4 cmp a base a base
+    else if len = 3 then
+      sort3 cmp a base a base
+    else if len = 2 then
+      sort2 cmp a base a base
+    else
+      ()
   else begin
     let len1 = len / 2 in
     let len2 = len - len1 in
