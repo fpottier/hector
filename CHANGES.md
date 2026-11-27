@@ -1,5 +1,9 @@
 # Changes
 
+## 2026/XX/XX
+
+* A slightly faster sorting algorithm.
+
 ## 2024/12/08
 
 * The new submodule `Hector.IntArray` offers an implementation of
